@@ -1,0 +1,26 @@
+<!doctype html><html lang=zh><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>门控测频实验</title>
+<style>body{background:#091829;color:#e6f1fc;font:18px/1.75 system-ui;margin:6vh auto;padding:16px;max-width:780px}article{padding:24px;background:#102b41;border-radius:14px}small,output{color:#78efc9}output{display:block;font:clamp(28px,7vw,58px) monospace}button,input,select{background:#c2efea;border:0;border-radius:6px;padding:10px;font:inherit;margin:4px;max-width:170px}button{cursor:pointer}progress{width:100%;accent-color:#56d9bd}code{color:#ffcc82}</style>
+<small>8051　/　TIMER LAB</small><h1>脉冲是怎样变成频率的？</h1>
+<label>信号 Hz <input type=number value=65536 min=0 max=500000 step=0.1></label>
+<label>闸门 <select><option value=100>0.1 秒</option><option selected value=1000>1 秒</option><option value=2000>2 秒</option></select></label>
+<p><button onclick="pick(12.5)">低频 12.5 Hz</button><button onclick="pick(65535)">溢出前</button><button onclick="pick(65536)">首次溢出</button></p>
+<article><small>理想读数</small><output></output><progress max=1 value=0></progress><p id="live"></p><code></code></article>
+<p>进度条按闸门长度循环演示计数，初相位固定为零。读数 = 整数脉冲数 ÷ 闸门秒数。切换到 12.5 Hz，对比三种窗口的量化误差。</p>
+<script src="model.js"></script><script>
+const $=s=>document.querySelector(s);
+let start=0;
+function pick(n){$('input').value=n;start=performance.now()}
+$('input').oninput=$('select').onchange=()=>start=performance.now();
+function frame(now){
+ const f=$('input').valueAsNumber,ms=+$('select').value;
+ if(f>=0&&f<=500000){
+ const r=measure(f,ms),k=Math.max(0,now-start)%(ms+600),p=Math.min(k/ms,1);
+ $('progress').value=p;
+ $('output').textContent=r.reading+' Hz';
+ $('#live').textContent='当前计数 '+Math.floor(f*p*ms/1000)+' / '+r.n+'　量化步长 '+1000/ms+' Hz';
+ $('code').textContent='最终 N = '+r.wraps+' × 65536 + '+r.hi+' × 256 + '+r.lo;
+ }else{$('output').textContent='请输入 0～500000';$('progress').value=0;$('#live').textContent=$('code').textContent=''}
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></html>
