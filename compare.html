@@ -1,0 +1,43 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>数脉冲还是测周期？</title>
+<style>
+body{font:16px/1.7 system-ui;color:#ebf4ff;background:#0c1928;margin:5vh auto;padding:0 4%;max-width:920px}a,small{color:#85efd3}h1{font-size:26px}nav,section{display:flex;gap:14px;flex-wrap:wrap}article,nav{background:#162b41;border-radius:14px;padding:18px;margin:14px 0}article,label{flex:1;min-width:150px}input,select,button{display:block;width:100%;padding:8px;border:1px solid #567083;border-radius:6px;box-sizing:border-box;font:inherit;color:inherit;background:#102237;accent-color:#86efd6}button{width:auto;cursor:pointer}output{font:bold 26px/1.8 monospace;color:#85efd3}article+article output{color:#ffc783}svg{width:100%;display:block}#error{color:#ffb29a}p{margin:8px 0}h2{font-size:17px;margin:0}
+</style>
+<a href="index.html">← 返回频率计</a><h1>数脉冲，还是测周期？</h1>
+<nav><label>信号频率 / Hz<input id="freq" type="number" value="12.5" min="0.1" max="1000000" step="0.1" required></label>
+<label>闸门 / ms<select id="gate"><option>100</option><option selected>1000</option><option>2000</option></select></label>
+<label>测量周期数<select id="cycles"><option>1</option><option>10</option><option>100</option></select></label></nav>
+<nav><button id="low">低频 12.5 Hz</button><button id="high">高频 123456 Hz</button></nav>
+<label>初相位比例　<span id="percent"></span><input id="phase" type="range" min="0" max="999" value="0"></label>
+<p id="error" role="alert"></p>
+<div id="results"><section><article><h2>直接测频 · 固定时间数脉冲</h2><output id="direct"></output><p id="a"></p></article>
+<article><h2>测周换算 · 固定周期数时钟</h2><output id="reciprocal"></output><p id="b"></p></article></section>
+<article><h2>随初相位变化的绝对误差 / Hz</h2><p id="peak"></p>
+<svg viewBox="0 0 800 200" id="chart" aria-label="绿色为直接测频，橙色为测周，白线为当前相位"></svg>
+<small>左端 0%，右端 99.9%。两条曲线共用纵轴，底部为零。重合时橙线在上。</small></article></div>
+<p>先把初相位从 49.9% 调到 50%。在 1 秒闸门内，12.5 Hz 的读数从 12 跳到 13。再选高频，试试把测量周期数调到 100。</p>
+<p>两种方法分别对输入脉冲和 1 MHz 参考时钟取整。滑块给两种计数器设置相同的归一化初相位。显示时长不含等待首个边沿的时间。此页只模拟量化误差。</p>
+<script src="compare.js"></script><script>
+const el=id=>document.getElementById(id);
+const fmt=x=>+x.toFixed(6);
+function draw(){
+ const f=el('freq').valueAsNumber,g=+el('gate').value,n=+el('cycles').value,p=+el('phase').value;
+ el('percent').textContent=(p/10).toFixed(1)+'%';
+ const valid=el('freq').checkValidity();
+ el('error').textContent=valid?'':'请输入 0.1 至 1000000 Hz，最多一位小数。';
+ el('results').hidden=!valid;if(!valid)return;
+ const rows=Array.from({length:1000},(_,i)=>compare(Math.round(f*10),g,n,i)),r=rows[p];
+ for(const k of ['direct','reciprocal'])el(k).textContent=fmt(r[k])+' Hz';
+ el('a').textContent=r.count+' 个脉冲 · '+g+' ms';
+ el('b').textContent=r.ticks+' 个时钟 · '+fmt(r.elapsed)+' ms';
+ const series=['direct','reciprocal'].map(k=>rows.map(row=>Math.abs(row[k]-f)));
+ const peak=Math.max(...series.flat());
+ el('peak').textContent='纵轴上限 '+fmt(peak||1)+' Hz，当前误差分别为 '+fmt(series[0][p])+' 和 '+fmt(series[1][p])+' Hz。';
+ const x=i=>10+780*i/999;
+ el('chart').innerHTML=series.map((s,k)=>'<polyline fill="none" stroke="'+(k?'#ffc783':'#85efd3')+'" stroke-width="4" points="'+s.map((v,i)=>x(i)+','+(190-180*v/(peak||1))).join(' ')+'"/>').join('')+'<path stroke="white" stroke-width="2" d="M'+x(p)+' 0V200"/>';
+}
+document.oninput=draw;
+el('low').onclick=()=>{el('freq').value=12.5;draw()};
+el('high').onclick=()=>{el('freq').value=123456;draw()};
+draw();
+</script></html>
